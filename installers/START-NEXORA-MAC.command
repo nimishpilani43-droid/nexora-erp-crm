@@ -1,6 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
-APP_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+if [[ -f "${SCRIPT_DIR}/package.json" && -f "${SCRIPT_DIR}/server/package.json" ]]; then
+  APP_DIR="$SCRIPT_DIR"
+else
+  APP_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
+fi
 cd "$APP_DIR"
 
 if [[ ! -d "server/node_modules" || ! -d "web/node_modules" ]]; then

@@ -1,11 +1,16 @@
 @echo off
 title Nexora ERP & CRM Launcher
 setlocal
-cd /d "%~dp0.."
+set "SCRIPT_DIR=%~dp0"
+if exist "%SCRIPT_DIR%package.json" (
+  cd /d "%SCRIPT_DIR%"
+) else (
+  cd /d "%SCRIPT_DIR%.."
+)
 
 if not exist "server\node_modules" (
   echo First run detected - launching full setup...
-  call "%~dp0Nexora-Setup-Windows.bat"
+  call "%CD%\installers\Nexora-Setup-Windows.bat"
   exit /b %ERRORLEVEL%
 )
 
