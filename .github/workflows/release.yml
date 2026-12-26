@@ -49,56 +49,17 @@ jobs:
           chmod +x "$MAC_STAGE/START-NEXORA.command" "$MAC_STAGE/SETUP-MAC.command" "$MAC_STAGE/installers/"*.command "$MAC_STAGE/installers/"*.sh
           (cd dist-release && zip -r -y nexora-erp-crm-macos.zip nexora-erp-crm-macos)
 
-      - name: Publish GitHub Release with Windows & macOS downloaders
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Build genuine Apple HFS+ UDZO macOS .dmg (Nexora-ERP-CRM-macOS.dmg)
         run: |
-          TAG="${GITHUB_REF_NAME}"
-          if [[ "$TAG" == "main" || -z "$TAG" ]]; then TAG="v1.0.0"; fi
-          printf '%s\n' \
-            '## Windows & macOS Downloaders' \
-            '' \
-            '### macOS (Apple Silicon & Intel)' \
-            '- **Direct DMG Installer:** Download `Nexora-ERP-CRM-macOS.dmg`, open it, and drag **Nexora ERP & CRM.app** into **Applications**.' \
-            '- **One-Click Script:** Download `Nexora-Setup-Mac.command` and double-click (first time: right-click -> **Open**).' \
-            '- **Bundle ZIP:** Download `nexora-erp-crm-macos.zip`, extract, and double-click `START-NEXORA.command`.' \
-            '- **Terminal:** `curl -fsSL https://raw.githubusercontent.com/nimishpilani43-droid/nexora-erp-crm/main/installers/Nexora-Mac.sh | bash`' \
-            '' \
-            '### Windows (10 / 11)' \
-            '- **One-Click Setup:** Download `Nexora-Setup-Windows.bat` and double-click.' \
-            '- **Bundle ZIP:** Download `nexora-erp-crm-windows.zip`, extract, and run `START-NEXORA.bat`.' \
-            '- **PowerShell:** `irm https://raw.githubusercontent.com/nimishpilani43-droid/nexora-erp-crm/main/installers/Nexora-Windows.ps1 | iex`' \
-            '' \
-            '### Demo Login' \
-            'Password for all accounts: `password123` (`admin@nexora.io`, `sales@nexora.io`, `finance@nexora.io`, `warehouse@nexora.io`, `support@nexora.io`, `hr@nexora.io`, `auditor@nexora.io`).' \
-            > /tmp/release-notes.md
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release edit "$TAG" --notes-file /tmp/release-notes.md --latest
-            gh release upload "$TAG" \
-              dist-release/nexora-erp-crm-windows.zip \
-              dist-release/nexora-erp-crm-macos.zip \
-              installers/Nexora-Setup-Windows.bat \
-              installers/Nexora-Setup-Mac.command \
-              --clobber
-          else
-            gh release create "$TAG" \
-              dist-release/nexora-erp-crm-windows.zip \
-              dist-release/nexora-erp-crm-macos.zip \
-              installers/Nexora-Setup-Windows.bat \
-              installers/Nexora-Setup-Mac.command \
-              --title "Nexora ERP & CRM ${TAG}" \
-              --notes-file /tmp/release-notes.md \
-              --latest
-          fi
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq hfsprogs cmake zlib1g-dev libbz2-dev p7zip-full
 
-  build-macos-dmg:
-    needs: build-and-release
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v4
+          # Compile libdmg-hfsplus dmg compressor (creates genuine compressed Apple UDZO .dmg)
+          git clone --depth 1 https://github.com/fanquake/libdmg-hfsplus.git /tmp/libdmg
+          cmake -S /tmp/libdmg -B /tmp/libdmg/build -DCMAKE_BUILD_TYPE=Release
+          cmake --build /tmp/libdmg/build -j
 
-      - name: Build Nexora ERP & CRM.app and Nexora-ERP-CRM-macOS.dmg
-        run: |
+          # Stage Nexora ERP & CRM.app bundle
           mkdir -p dist-release/dmg-root
           APP_DIR="dist-release/dmg-root/Nexora ERP & CRM.app"
           mkdir -p "$APP_DIR/Contents/MacOS" "$APP_DIR/Contents/Resources/app"
@@ -136,7 +97,6 @@ jobs:
           </plist>
           PLIST
 
-          # Write launcher script cleanly with no leading whitespace
           printf '%s\n' \
             '#!/usr/bin/env bash' \
             'set -euo pipefail' \
@@ -150,20 +110,62 @@ jobs:
             > "$APP_DIR/Contents/MacOS/Nexora"
           chmod +x "$APP_DIR/Contents/MacOS/Nexora"
 
-          ln -s /Applications dist-release/dmg-root/Applications
+          # Create raw HFS+ volume, populate with .app + /Applications symlink, verify & wrap as UDZO .dmg
+          truncate -s 24M /tmp/raw.hfsplus
+          mkfs.hfsplus -v "Nexora ERP & CRM" /tmp/raw.hfsplus
+          sudo mkdir -p /mnt/nexora-dmg
+          sudo mount -t hfsplus -o loop,rw,force /tmp/raw.hfsplus /mnt/nexora-dmg
+          sudo cp -a "dist-release/dmg-root/Nexora ERP & CRM.app" /mnt/nexora-dmg/
+          sudo ln -s /Applications /mnt/nexora-dmg/Applications
+          sudo chmod +x "/mnt/nexora-dmg/Nexora ERP & CRM.app/Contents/MacOS/Nexora"
+          sync
+          sudo umount /mnt/nexora-dmg
+          fsck.hfsplus -n /tmp/raw.hfsplus
 
-          hdiutil create \
-            -volname "Nexora ERP & CRM" \
-            -srcfolder dist-release/dmg-root \
-            -ov -format UDZO \
-            dist-release/Nexora-ERP-CRM-macOS.dmg
-
+          /tmp/libdmg/build/dmg/dmg dmg /tmp/raw.hfsplus dist-release/Nexora-ERP-CRM-macOS.dmg
           ls -lh dist-release/Nexora-ERP-CRM-macOS.dmg
+          7z l dist-release/Nexora-ERP-CRM-macOS.dmg | head -n 40
 
-      - name: Upload Nexora-ERP-CRM-macOS.dmg to GitHub Release
+      - name: Publish GitHub Release with Windows & macOS downloaders
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="${GITHUB_REF_NAME}"
           if [[ "$TAG" == "main" || -z "$TAG" ]]; then TAG="v1.0.0"; fi
-          gh release upload "$TAG" dist-release/Nexora-ERP-CRM-macOS.dmg --clobber
+          printf '%s\n' \
+            '## Windows & macOS Downloaders' \
+            '' \
+            '### macOS (Apple Silicon & Intel)' \
+            '- **Direct DMG Installer:** Download `Nexora-ERP-CRM-macOS.dmg`, open it, and drag **Nexora ERP & CRM.app** into **Applications** (first launch: right-click -> **Open** if Gatekeeper prompts).' \
+            '- **One-Click Script:** Download `Nexora-Setup-Mac.command` and double-click.' \
+            '- **Bundle ZIP:** Download `nexora-erp-crm-macos.zip`, extract, and double-click `START-NEXORA.command`.' \
+            '- **Terminal:** `curl -fsSL https://raw.githubusercontent.com/nimishpilani43-droid/nexora-erp-crm/main/installers/Nexora-Mac.sh | bash`' \
+            '' \
+            '### Windows (10 / 11)' \
+            '- **One-Click Setup:** Download `Nexora-Setup-Windows.bat` and double-click.' \
+            '- **Bundle ZIP:** Download `nexora-erp-crm-windows.zip`, extract, and run `START-NEXORA.bat`.' \
+            '- **PowerShell:** `irm https://raw.githubusercontent.com/nimishpilani43-droid/nexora-erp-crm/main/installers/Nexora-Windows.ps1 | iex`' \
+            '' \
+            '### Demo Login' \
+            'Password for all accounts: `password123` (`admin@nexora.io`, `sales@nexora.io`, `finance@nexora.io`, `warehouse@nexora.io`, `support@nexora.io`, `hr@nexora.io`, `auditor@nexora.io`).' \
+            > /tmp/release-notes.md
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" --notes-file /tmp/release-notes.md --latest
+            gh release upload "$TAG" \
+              dist-release/Nexora-ERP-CRM-macOS.dmg \
+              dist-release/nexora-erp-crm-windows.zip \
+              dist-release/nexora-erp-crm-macos.zip \
+              installers/Nexora-Setup-Windows.bat \
+              installers/Nexora-Setup-Mac.command \
+              --clobber
+          else
+            gh release create "$TAG" \
+              dist-release/Nexora-ERP-CRM-macOS.dmg \
+              dist-release/nexora-erp-crm-windows.zip \
+              dist-release/nexora-erp-crm-macos.zip \
+              installers/Nexora-Setup-Windows.bat \
+              installers/Nexora-Setup-Mac.command \
+              --title "Nexora ERP & CRM ${TAG}" \
+              --notes-file /tmp/release-notes.md \
+              --latest
+          fi
