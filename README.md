@@ -1,14 +1,23 @@
 # Nexora ERP & CRM — Offline-First Enterprise Platform
 
-[![Download for Windows](https://img.shields.io/badge/Download-Windows-0078D4?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/nimishpilani43-droid/nexora-erp-crm/releases/latest/download/Nexora-Setup-Windows.bat)
-[![Download for macOS](https://img.shields.io/badge/Download-macOS-000000?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/nimishpilani43-droid/nexora-erp-crm/releases/latest/download/Nexora-Setup-Mac.command)
+[![Download macOS DMG](https://img.shields.io/badge/Download-macOS%20(.dmg)-000000?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/nimishpilani43-droid/nexora-erp-crm/releases/latest/download/Nexora-ERP-CRM-macOS.dmg)
+[![Download for Windows](https://img.shields.io/badge/Download-Windows%20(.bat)-0078D4?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/nimishpilani43-droid/nexora-erp-crm/releases/latest/download/Nexora-Setup-Windows.bat)
 [![Latest Release](https://img.shields.io/github/v/release/nimishpilani43-droid/nexora-erp-crm?style=for-the-badge&label=Releases)](https://github.com/nimishpilani43-droid/nexora-erp-crm/releases/latest)
 
 A production-grade, unified **ERP (Enterprise Resource Planning) & CRM (Customer Relationship Management)** Progressive Web App (PWA) with an **offline-first IndexedDB + Service Worker architecture**, **real-time WebSocket synchronization**, **7-role RBAC**, **multi-tenant isolation**, and a **PostgreSQL + Prisma** schema.
 
 ## One-Click Download & Install (Windows & macOS)
 
-> The installers automatically check for Node.js (installing via `winget` on Windows or Homebrew on macOS if missing), download the latest release, install dependencies, build production bundles, create a **Desktop shortcut**, and open the app at `http://localhost:3000`.
+> The installers automatically check for Node.js (installing via Homebrew on macOS or `winget` on Windows if missing), install dependencies, build production bundles, create a **Desktop shortcut**, and open the app at `http://localhost:3000`.
+
+### macOS (Apple Silicon & Intel)
+- **Direct DMG download:** [`Nexora-ERP-CRM-macOS.dmg`](https://github.com/nimishpilani43-droid/nexora-erp-crm/releases/latest/download/Nexora-ERP-CRM-macOS.dmg) — open the `.dmg`, drag **Nexora ERP & CRM.app** into **Applications**, and launch (first time: right-click → **Open** if Gatekeeper prompts).
+- **One-click script:** [`Nexora-Setup-Mac.command`](https://github.com/nimishpilani43-droid/nexora-erp-crm/releases/latest/download/Nexora-Setup-Mac.command)
+- **Full bundle zip:** [`nexora-erp-crm-macos.zip`](https://github.com/nimishpilani43-droid/nexora-erp-crm/releases/latest/download/nexora-erp-crm-macos.zip)
+- **One-line Terminal:**
+  ```bash
+  curl -fsSL https://raw.githubusercontent.com/nimishpilani43-droid/nexora-erp-crm/main/installers/Nexora-Mac.sh | bash
+  ```
 
 ### Windows (10 / 11)
 - **Installer download:** [`Nexora-Setup-Windows.bat`](https://github.com/nimishpilani43-droid/nexora-erp-crm/releases/latest/download/Nexora-Setup-Windows.bat) — double-click to install & launch!
@@ -16,14 +25,6 @@ A production-grade, unified **ERP (Enterprise Resource Planning) & CRM (Customer
 - **One-line PowerShell:**
   ```powershell
   irm https://raw.githubusercontent.com/nimishpilani43-droid/nexora-erp-crm/main/installers/Nexora-Windows.ps1 | iex
-  ```
-
-### macOS (Apple Silicon & Intel)
-- **Installer download:** [`Nexora-Setup-Mac.command`](https://github.com/nimishpilani43-droid/nexora-erp-crm/releases/latest/download/Nexora-Setup-Mac.command) — double-click (if Gatekeeper prompts, right-click → **Open**).
-- **Full bundle zip:** [`nexora-erp-crm-macos.zip`](https://github.com/nimishpilani43-droid/nexora-erp-crm/releases/latest/download/nexora-erp-crm-macos.zip) — unzip and double-click `START-NEXORA.command`.
-- **One-line Terminal:**
-  ```bash
-  curl -fsSL https://raw.githubusercontent.com/nimishpilani43-droid/nexora-erp-crm/main/installers/Nexora-Mac.sh | bash
   ```
 
 ## Architecture Overview
