@@ -1,0 +1,658 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  SALES
+  FINANCE
+  WAREHOUSE
+  SUPPORT
+  HR
+  READ_ONLY
+}
+
+enum LifecycleStage {
+  LEAD
+  MQL
+  SQL
+  CUSTOMER
+  CHURNED
+}
+
+enum DealStage {
+  DISCOVERY
+  QUALIFIED
+  PROPOSAL
+  NEGOTIATION
+  CLOSED_WON
+  CLOSED_LOST
+}
+
+enum QuoteStatus {
+  DRAFT
+  PENDING_APPROVAL
+  APPROVED
+  SENT
+  ACCEPTED
+  REJECTED
+  CONVERTED
+}
+
+enum TicketStatus {
+  OPEN
+  IN_PROGRESS
+  WAITING
+  RESOLVED
+  CLOSED
+}
+
+enum Priority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum InvoiceType {
+  AR
+  AP
+}
+
+enum InvoiceStatus {
+  DRAFT
+  ISSUED
+  PARTIAL
+  PAID
+  OVERDUE
+  VOID
+}
+
+enum AccountType {
+  ASSET
+  LIABILITY
+  EQUITY
+  REVENUE
+  EXPENSE
+}
+
+enum FulfillmentStatus {
+  PENDING
+  PICKED
+  PACKED
+  SHIPPED
+  DELIVERED
+  CANCELLED
+}
+
+enum PoStatus {
+  DRAFT
+  APPROVED
+  ISSUED
+  PARTIALLY_RECEIVED
+  RECEIVED
+  MATCHED
+  CANCELLED
+}
+
+model Organization {
+  id         String   @id @default(uuid())
+  name       String
+  slug       String   @unique
+  currency   String   @default("INR")
+  taxRegion  String   @default("IN-GST")
+  gstNumber  String?
+  plan       String   @default("ENTERPRISE")
+  createdAt  DateTime @default(now())
+
+  users          User[]
+  companies      Company[]
+  contacts       Contact[]
+  opportunities  Opportunity[]
+  quotes         Quote[]
+  tickets        Ticket[]
+  campaigns      Campaign[]
+  accounts       Account[]
+  journalEntries JournalEntry[]
+  invoices       Invoice[]
+  payments       Payment[]
+  warehouses     Warehouse[]
+  products       Product[]
+  stockLevels    StockLevel[]
+  vendors        Vendor[]
+  purchaseOrders PurchaseOrder[]
+  salesOrders    SalesOrder[]
+  employees      Employee[]
+  auditLogs      AuditLog[]
+  conflicts      ConflictRecord[]
+  webhooks       WebhookEndpoint[]
+}
+
+model User {
+  id             String       @id @default(uuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  email          String       @unique
+  name           String
+  role           Role         @default(SALES)
+  department     String
+  title          String
+  avatarColor    String       @default("#4F46E5")
+  mfaEnabled     Boolean      @default(false)
+  mfaSecret      String?
+  passwordHash   String
+  active         Boolean      @default(true)
+  lastLoginAt    DateTime?
+  createdAt      DateTime     @default(now())
+
+  @@index([organizationId, role])
+}
+
+model Company {
+  id             String       @id @default(uuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name           String
+  industry       String
+  website        String?
+  city           String
+  country        String
+  annualRevenue  Float        @default(0)
+  size           String
+  ownerId        String
+  tags           String[]
+  version        Int          @default(1)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  deletedAt      DateTime?
+
+  contacts       Contact[]
+
+  @@index([organizationId])
+}
+
+model Contact {
+  id             String         @id @default(uuid())
+  organizationId String
+  organization   Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  firstName      String
+  lastName       String
+  email          String
+  phone          String
+  title          String
+  companyId      String?
+  company        Company?       @relation(fields: [companyId], references: [id])
+  companyName    String
+  lifecycle      LifecycleStage @default(LEAD)
+  leadScore      Int            @default(0)
+  source         String
+  ownerId        String
+  tags           String[]
+  customFields   Json           @default("{}")
+  interactions   Json           @default("[]")
+  attachments    Json           @default("[]")
+  notes          String?
+  version        Int            @default(1)
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+  deletedAt      DateTime?
+
+  opportunities  Opportunity[]
+
+  @@index([organizationId, email])
+  @@index([organizationId, lifecycle])
+}
+
+model Opportunity {
+  id                String       @id @default(uuid())
+  organizationId    String
+  organization      Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  title             String
+  companyName       String
+  contactId         String?
+  contact           Contact?     @relation(fields: [contactId], references: [id])
+  contactName       String
+  stage             DealStage    @default(DISCOVERY)
+  value             Float
+  currency          String       @default("INR")
+  probability       Int          @default(20)
+  expectedCloseDate DateTime
+  ownerId           String
+  nextFollowUp      DateTime?
+  winLossReason     String?
+  notes             String?
+  version           Int          @default(1)
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+  deletedAt         DateTime?
+
+  quotes            Quote[]
+
+  @@index([organizationId, stage])
+}
+
+model Quote {
+  id             String       @id @default(uuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  quoteNumber    String
+  opportunityId  String?
+  opportunity    Opportunity? @relation(fields: [opportunityId], references: [id])
+  contactId      String?
+  customerName   String
+  customerEmail  String
+  currency       String       @default("INR")
+  status         QuoteStatus  @default(DRAFT)
+  validUntil     DateTime
+  items          Json         @default("[]")
+  subtotal       Float
+  discountTotal  Float        @default(0)
+  taxTotal       Float        @default(0)
+  total          Float
+  notes          String?
+  salesOrderId   String?
+  invoiceId      String?
+  approvedBy     String?
+  version        Int          @default(1)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  deletedAt      DateTime?
+
+  @@unique([organizationId, quoteNumber])
+}
+
+model Ticket {
+  id             String       @id @default(uuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  ticketNumber   String
+  subject        String
+  description    String
+  customerName   String
+  customerEmail  String
+  contactId      String?
+  channel        String
+  priority       Priority     @default(MEDIUM)
+  status         TicketStatus @default(OPEN)
+  assigneeId     String?
+  slaDueAt       DateTime
+  slaBreached    Boolean      @default(false)
+  tags           String[]
+  comments       Json         @default("[]")
+  version        Int          @default(1)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  deletedAt      DateTime?
+
+  @@unique([organizationId, ticketNumber])
+  @@index([organizationId, status, priority])
+}
+
+model Campaign {
+  id                String       @id @default(uuid())
+  organizationId    String
+  organization      Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name              String
+  channel           String
+  status            String
+  segmentName       String
+  budget            Float        @default(0)
+  spend             Float        @default(0)
+  sentCount         Int          @default(0)
+  openCount         Int          @default(0)
+  clickCount        Int          @default(0)
+  conversions       Int          @default(0)
+  attributedRevenue Float        @default(0)
+  startDate         DateTime
+  endDate           DateTime
+  version           Int          @default(1)
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+  deletedAt         DateTime?
+}
+
+model Account {
+  id             String       @id @default(uuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  code           String
+  name           String
+  type           AccountType
+  currency       String       @default("INR")
+  balance        Float        @default(0)
+  parentCode     String?
+  version        Int          @default(1)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  deletedAt      DateTime?
+
+  @@unique([organizationId, code])
+}
+
+model JournalEntry {
+  id             String       @id @default(uuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  entryNumber    String
+  date           DateTime
+  memo           String
+  referenceType  String?
+  referenceId    String?
+  status         String       @default("POSTED")
+  currency       String       @default("INR")
+  totalDebit     Float
+  totalCredit    Float
+  lines          Json         @default("[]")
+  version        Int          @default(1)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  deletedAt      DateTime?
+
+  @@unique([organizationId, entryNumber])
+}
+
+model Invoice {
+  id              String        @id @default(uuid())
+  organizationId  String
+  organization    Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  invoiceNumber   String
+  type            InvoiceType
+  partyName       String
+  partyEmail      String?
+  contactId       String?
+  salesOrderId    String?
+  purchaseOrderId String?
+  currency        String        @default("INR")
+  exchangeRate    Float         @default(1)
+  issueDate       DateTime
+  dueDate         DateTime
+  status          InvoiceStatus @default(ISSUED)
+  subtotal        Float
+  taxTotal        Float
+  gstBreakdown    Json          @default("{}")
+  total           Float
+  amountPaid      Float         @default(0)
+  balanceDue      Float
+  items           Json          @default("[]")
+  notes           String?
+  version         Int           @default(1)
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  deletedAt       DateTime?
+
+  payments        Payment[]
+
+  @@unique([organizationId, invoiceNumber])
+  @@index([organizationId, type, status])
+}
+
+model Payment {
+  id             String       @id @default(uuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  paymentNumber  String
+  invoiceId      String
+  invoice        Invoice      @relation(fields: [invoiceId], references: [id])
+  invoiceNumber  String
+  direction      String
+  partyName      String
+  amount         Float
+  currency       String       @default("INR")
+  method         String
+  reference      String
+  paidAt         DateTime
+  reconciled     Boolean      @default(false)
+  version        Int          @default(1)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  deletedAt      DateTime?
+
+  @@unique([organizationId, paymentNumber])
+}
+
+model Warehouse {
+  id             String       @id @default(uuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  code           String
+  name           String
+  city           String
+  country        String
+  managerName    String
+  capacityUnits  Int
+  version        Int          @default(1)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  deletedAt      DateTime?
+
+  stockLevels    StockLevel[]
+
+  @@unique([organizationId, code])
+}
+
+model Product {
+  id             String       @id @default(uuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  sku            String
+  barcode        String
+  name           String
+  category       String
+  unit           String
+  unitCost       Float
+  unitPrice      Float
+  taxPct         Float        @default(18)
+  reorderLevel   Int          @default(10)
+  trackBatch     Boolean      @default(false)
+  trackSerial    Boolean      @default(false)
+  active         Boolean      @default(true)
+  version        Int          @default(1)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  deletedAt      DateTime?
+
+  stockLevels    StockLevel[]
+
+  @@unique([organizationId, sku])
+}
+
+model StockLevel {
+  id                String       @id @default(uuid())
+  organizationId    String
+  organization      Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  productId         String
+  product           Product      @relation(fields: [productId], references: [id])
+  sku               String
+  productName       String
+  warehouseId       String
+  warehouse         Warehouse    @relation(fields: [warehouseId], references: [id])
+  warehouseName     String
+  quantityOnHand    Int
+  quantityReserved  Int          @default(0)
+  quantityAvailable Int
+  batchNumber       String?
+  serialPrefix      String?
+  binLocation       String
+  reorderLevel      Int          @default(10)
+  version           Int          @default(1)
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+  deletedAt         DateTime?
+
+  @@unique([organizationId, productId, warehouseId])
+}
+
+model Vendor {
+  id                String          @id @default(uuid())
+  organizationId    String
+  organization      Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name              String
+  code              String
+  email             String
+  phone             String
+  category          String
+  country           String
+  paymentTerms      String
+  rating            Float           @default(4.5)
+  onTimeDeliveryPct Float           @default(95)
+  defectRatePct     Float           @default(1)
+  totalSpend        Float           @default(0)
+  version           Int             @default(1)
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+  deletedAt         DateTime?
+
+  purchaseOrders    PurchaseOrder[]
+
+  @@unique([organizationId, code])
+}
+
+model PurchaseOrder {
+  id             String       @id @default(uuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  poNumber       String
+  vendorId       String
+  vendor         Vendor       @relation(fields: [vendorId], references: [id])
+  vendorName     String
+  warehouseId    String
+  warehouseName  String
+  currency       String       @default("INR")
+  orderDate      DateTime
+  expectedDate   DateTime
+  status         PoStatus     @default(ISSUED)
+  items          Json         @default("[]")
+  subtotal       Float
+  taxTotal       Float
+  total          Float
+  grnId          String?
+  invoiceId      String?
+  threeWayMatch  String       @default("PENDING")
+  version        Int          @default(1)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  deletedAt      DateTime?
+
+  @@unique([organizationId, poNumber])
+}
+
+model SalesOrder {
+  id                String            @id @default(uuid())
+  organizationId    String
+  organization      Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  orderNumber       String
+  quoteId           String?
+  opportunityId     String?
+  customerName      String
+  customerEmail     String
+  warehouseId       String
+  warehouseName     String
+  currency          String            @default("INR")
+  orderDate         DateTime
+  status            FulfillmentStatus @default(PENDING)
+  items             Json              @default("[]")
+  subtotal          Float
+  taxTotal          Float
+  total             Float
+  trackingNumber    String?
+  carrier           String?
+  invoiceId         String?
+  inventoryDeducted Boolean           @default(false)
+  version           Int               @default(1)
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+  deletedAt         DateTime?
+
+  @@unique([organizationId, orderNumber])
+}
+
+model Employee {
+  id             String       @id @default(uuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  employeeCode   String
+  name           String
+  email          String
+  department     String
+  title          String
+  managerId      String?
+  managerName    String?
+  location       String
+  shift          String       @default("GENERAL")
+  baseSalary     Float
+  currency       String       @default("INR")
+  status         String       @default("ACTIVE")
+  joinDate       DateTime
+  attendancePct  Float        @default(96)
+  version        Int          @default(1)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  deletedAt      DateTime?
+
+  @@unique([organizationId, employeeCode])
+}
+
+model AuditLog {
+  id                  String       @id @default(uuid())
+  organizationId      String
+  organization        Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  actorId             String
+  actorName           String
+  actorRole           Role
+  action              String
+  entityType          String
+  entityId            String
+  summary             String
+  before              Json?
+  after               Json?
+  offlineTimestamp    DateTime?
+  serverSyncTimestamp DateTime     @default(now())
+  source              String       @default("ONLINE")
+
+  @@index([organizationId, serverSyncTimestamp])
+  @@index([organizationId, entityType, entityId])
+}
+
+model ConflictRecord {
+  id                String       @id @default(uuid())
+  organizationId    String
+  organization      Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  entityType        String
+  entityId          String
+  recordLabel       String
+  critical          Boolean      @default(true)
+  clientVersion     Int
+  serverVersion     Int
+  clientData        Json
+  serverData        Json
+  conflictingFields String[]
+  detectedAt        DateTime     @default(now())
+  resolved          Boolean      @default(false)
+  resolution        String?
+  resolvedBy        String?
+  resolvedAt        DateTime?
+
+  @@index([organizationId, resolved])
+}
+
+model WebhookEndpoint {
+  id              String       @id @default(uuid())
+  organizationId  String
+  organization    Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name            String
+  url             String
+  events          String[]
+  secret          String
+  active          Boolean      @default(true)
+  lastStatus      Int?
+  lastTriggeredAt DateTime?
+  version         Int          @default(1)
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+  deletedAt       DateTime?
+}

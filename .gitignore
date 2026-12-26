@@ -1,0 +1,29 @@
+# Dependencies
+node_modules/
+server/node_modules/
+web/node_modules/
+
+# Build outputs
+server/dist/
+web/.next/
+web/out/
+*.tsbuildinfo
+
+# Local env & runtime data
+.env
+.env.local
+.env.*.local
+server/data/*.json
+server/data/*.tmp
+data/
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+*.log
+npm-debug.log*
+.vscode/
+.idea/
+
+# Temporary release staging
+dist-release/

@@ -1,0 +1,22 @@
+{
+  "name": "nexora-erp-crm",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Production-grade unified ERP & CRM platform with offline-first IndexedDB sync, PWA, and real-time WebSockets",
+  "scripts": {
+    "install:all": "npm --prefix server install && npm --prefix web install",
+    "dev:server": "npm --prefix server run dev",
+    "dev:web": "npm --prefix web run dev",
+    "build:server": "npm --prefix server run build",
+    "build:web": "npm --prefix web run build",
+    "build": "npm run build:server && npm run build:web",
+    "start:server": "npm --prefix server run start",
+    "start:web": "npm --prefix web run start",
+    "prisma:generate": "prisma generate",
+    "prisma:migrate": "prisma migrate deploy",
+    "prisma:seed": "npx tsx prisma/seed.ts"
+  },
+  "devDependencies": {
+    "prisma": "^6.2.0"
+  }
+}
