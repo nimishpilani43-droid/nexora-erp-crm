@@ -122,7 +122,7 @@ jobs:
           sudo umount /mnt/nexora-dmg
           fsck.hfsplus -n /tmp/raw.hfsplus
 
-          /tmp/libdmg/build/dmg/dmg dmg /tmp/raw.hfsplus dist-release/Nexora-ERP-CRM-macOS.dmg
+          /tmp/libdmg/build/dmg/dmg /tmp/raw.hfsplus dist-release/Nexora-ERP-CRM-macOS.dmg
           ls -lh dist-release/Nexora-ERP-CRM-macOS.dmg
           7z l dist-release/Nexora-ERP-CRM-macOS.dmg | head -n 40
 
