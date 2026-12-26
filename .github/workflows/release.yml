@@ -28,7 +28,6 @@ jobs:
           chmod +x installers/*.command installers/*.sh
           mkdir -p dist-release
 
-          # Package clean Windows bundle
           WIN_STAGE="dist-release/nexora-erp-crm-windows"
           mkdir -p "$WIN_STAGE"
           cp -r package.json docker-compose.yml .env.example README.md prisma shared installers "$WIN_STAGE/"
@@ -39,7 +38,6 @@ jobs:
           cp installers/Nexora-Setup-Windows.bat "$WIN_STAGE/SETUP-WINDOWS.bat"
           (cd dist-release && zip -r nexora-erp-crm-windows.zip nexora-erp-crm-windows)
 
-          # Package clean macOS bundle
           MAC_STAGE="dist-release/nexora-erp-crm-macos"
           mkdir -p "$MAC_STAGE"
           cp -r package.json docker-compose.yml .env.example README.md prisma shared installers "$MAC_STAGE/"
@@ -57,23 +55,23 @@ jobs:
         run: |
           TAG="${GITHUB_REF_NAME}"
           if [[ "$TAG" == "main" || -z "$TAG" ]]; then TAG="v1.0.0"; fi
-          cat > /tmp/release-notes.md <<EOF
-## Windows & macOS Downloaders
-
-### macOS (Apple Silicon & Intel)
-- **Direct DMG Installer:** Download \`Nexora-ERP-CRM-macOS.dmg\`, open it, and drag **Nexora ERP & CRM.app** to **Applications**.
-- **One-Click Script:** Download \`Nexora-Setup-Mac.command\` and double-click (if Gatekeeper prompts: right-click -> **Open**).
-- **Bundle ZIP:** Download \`nexora-erp-crm-macos.zip\`, extract, and double-click \`START-NEXORA.command\`.
-- **Terminal:** \`curl -fsSL https://raw.githubusercontent.com/nimishpilani43-droid/nexora-erp-crm/main/installers/Nexora-Mac.sh | bash\`
-
-### Windows (10 / 11)
-- **One-Click Setup:** Download \`Nexora-Setup-Windows.bat\` and double-click.
-- **Bundle ZIP:** Download \`nexora-erp-crm-windows.zip\`, extract, and run \`START-NEXORA.bat\`.
-- **PowerShell:** \`irm https://raw.githubusercontent.com/nimishpilani43-droid/nexora-erp-crm/main/installers/Nexora-Windows.ps1 | iex\`
-
-### Demo Login
-Password for all accounts: \`password123\` (\`admin@nexora.io\`, \`sales@nexora.io\`, \`finance@nexora.io\`, \`warehouse@nexora.io\`, \`support@nexora.io\`, \`hr@nexora.io\`, \`auditor@nexora.io\`).
-EOF
+          printf '%s\n' \
+            '## Windows & macOS Downloaders' \
+            '' \
+            '### macOS (Apple Silicon & Intel)' \
+            '- **Direct DMG Installer:** Download `Nexora-ERP-CRM-macOS.dmg`, open it, and drag **Nexora ERP & CRM.app** into **Applications**.' \
+            '- **One-Click Script:** Download `Nexora-Setup-Mac.command` and double-click (first time: right-click -> **Open**).' \
+            '- **Bundle ZIP:** Download `nexora-erp-crm-macos.zip`, extract, and double-click `START-NEXORA.command`.' \
+            '- **Terminal:** `curl -fsSL https://raw.githubusercontent.com/nimishpilani43-droid/nexora-erp-crm/main/installers/Nexora-Mac.sh | bash`' \
+            '' \
+            '### Windows (10 / 11)' \
+            '- **One-Click Setup:** Download `Nexora-Setup-Windows.bat` and double-click.' \
+            '- **Bundle ZIP:** Download `nexora-erp-crm-windows.zip`, extract, and run `START-NEXORA.bat`.' \
+            '- **PowerShell:** `irm https://raw.githubusercontent.com/nimishpilani43-droid/nexora-erp-crm/main/installers/Nexora-Windows.ps1 | iex`' \
+            '' \
+            '### Demo Login' \
+            'Password for all accounts: `password123` (`admin@nexora.io`, `sales@nexora.io`, `finance@nexora.io`, `warehouse@nexora.io`, `support@nexora.io`, `hr@nexora.io`, `auditor@nexora.io`).' \
+            > /tmp/release-notes.md
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release edit "$TAG" --notes-file /tmp/release-notes.md --latest
             gh release upload "$TAG" \
@@ -99,21 +97,19 @@ EOF
     steps:
       - uses: actions/checkout@v4
 
-      - name: Build Nexora ERP & CRM.app bundle & Nexora-ERP-CRM-macOS.dmg
+      - name: Build Nexora ERP & CRM.app and Nexora-ERP-CRM-macOS.dmg
         run: |
           mkdir -p dist-release/dmg-root
           APP_DIR="dist-release/dmg-root/Nexora ERP & CRM.app"
           mkdir -p "$APP_DIR/Contents/MacOS" "$APP_DIR/Contents/Resources/app"
 
-          # Bundle clean source code inside .app/Contents/Resources/app (works on Apple Silicon & Intel)
           cp -R package.json docker-compose.yml .env.example README.md prisma shared installers "$APP_DIR/Contents/Resources/app/"
           mkdir -p "$APP_DIR/Contents/Resources/app/server" "$APP_DIR/Contents/Resources/app/web"
           cp -R server/package.json server/package-lock.json server/tsconfig.json server/src "$APP_DIR/Contents/Resources/app/server/"
           cp -R web/package.json web/package-lock.json web/tsconfig.json web/next.config.mjs web/next-env.d.ts web/postcss.config.js web/tailwind.config.ts web/public web/src "$APP_DIR/Contents/Resources/app/web/"
           chmod +x "$APP_DIR/Contents/Resources/app/installers/"*.command "$APP_DIR/Contents/Resources/app/installers/"*.sh
 
-          # Create Info.plist
-          cat > "$APP_DIR/Contents/Info.plist" <<PLIST
+          cat > "$APP_DIR/Contents/Info.plist" << 'PLIST'
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
           <plist version="1.0">
@@ -140,33 +136,22 @@ EOF
           </plist>
           PLIST
 
-          # Create launcher script that opens Terminal and boots Nexora cleanly
-          cat > "$APP_DIR/Contents/MacOS/Nexora" <<'LAUNCHER'
-          #!/usr/bin/env bash
-          set -euo pipefail
-          RESOURCES_APP="$(cd "$(dirname "$0")/../Resources/app" && pwd)"
-          WORK_DIR="${HOME}/Nexora-ERP-CRM"
-
-          # Copy bundled source to writable ~/Nexora-ERP-CRM on first launch (never modify signed .app bundle)
-          if [[ ! -f "${WORK_DIR}/package.json" ]]; then
-            mkdir -p "${WORK_DIR}"
-            cp -R "${RESOURCES_APP}/." "${WORK_DIR}/"
-          fi
-
-          # Launch inside Terminal so user sees progress & can close cleanly with Ctrl+C
-          osascript <<APPLESCRIPT
-          tell application "Terminal"
-            activate
-            do script "cd '${WORK_DIR}' && bash '${WORK_DIR}/installers/Nexora-Mac.sh'"
-          end tell
-          APPLESCRIPT
-          LAUNCHER
+          # Write launcher script cleanly with no leading whitespace
+          printf '%s\n' \
+            '#!/usr/bin/env bash' \
+            'set -euo pipefail' \
+            'RESOURCES_APP="$(cd "$(dirname "$0")/../Resources/app" && pwd)"' \
+            'WORK_DIR="${HOME}/Nexora-ERP-CRM"' \
+            'if [[ ! -f "${WORK_DIR}/package.json" ]]; then' \
+            '  mkdir -p "${WORK_DIR}"' \
+            '  cp -R "${RESOURCES_APP}/." "${WORK_DIR}/"' \
+            'fi' \
+            'osascript -e "tell application \"Terminal\"" -e "activate" -e "do script \"cd '\''${WORK_DIR}'\'' && bash '\''${WORK_DIR}/installers/Nexora-Mac.sh'\''\"" -e "end tell"' \
+            > "$APP_DIR/Contents/MacOS/Nexora"
           chmod +x "$APP_DIR/Contents/MacOS/Nexora"
 
-          # Add Applications drag-drop symlink
           ln -s /Applications dist-release/dmg-root/Applications
 
-          # Generate compressed UDZO macOS disk image (.dmg)
           hdiutil create \
             -volname "Nexora ERP & CRM" \
             -srcfolder dist-release/dmg-root \
